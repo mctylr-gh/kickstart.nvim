@@ -167,6 +167,26 @@ do
   -- Minimal number of screen lines to keep above and below the cursor.
   vim.o.scrolloff = 10
 
+  -- Disable unused / infrequently used languages
+  vim.g.loaded_ruby_provider = false
+  vim.g.loaded_perl_provider = false
+  vim.g.loaded_php_provider = false
+
+  -- MCT: Define spelling region and enable based on file type
+  vim.opt.spelllang = { "en_ca" }
+  vim.api.nvim_create_autocmd("FileType", {
+    pattern = {"html", "markdown",  "text", "typescript", "javascript", "c", "cpp", "lua", "go", "python", "rust"},
+    callback = function()
+      vim.opt_local.spell = true
+    end,
+  })
+
+  -- MCT git commit - summary length
+  vim.g.gitcommit_summary_length = 70
+
+  -- MCT: Highlight column 80 and 132 columns (tty - Green Screens)
+  vim.opt.colorcolumn = "80,132"
+
   -- if performing an operation that would fail due to unsaved changes in the buffer (like `:q`),
   -- instead raise a dialog asking if you wish to save the current file(s)
   -- See `:help 'confirm'`
@@ -249,7 +269,7 @@ do
   vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Highlight when yanking (copying) text',
     group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
-    callback = function() vim.hl.on_yank() end,
+    callback = function() vim.hl.hl_op() end,
   })
 end
 
@@ -658,7 +678,10 @@ do
 
   -- Useful status updates for LSP.
   vim.pack.add { gh 'j-hui/fidget.nvim' }
-  require('fidget').setup {}
+  require('fidget').setup {
+    notification = { override_vim_notify = true }
+  }
+
 
   --  This function gets run when an LSP attaches to a particular buffer.
   --    That is to say, every time a new file is opened that is associated with
@@ -733,16 +756,48 @@ do
   --  See `:help lsp-config` for information about keys and how to configure
   ---@type table<string, vim.lsp.Config>
   local servers = {
-    -- clangd = {},
-    -- gopls = {},
+    clangd = {
+      cmd = {
+        '/opt/intel/oneapi/2026.2/bin/compiler/clangd',
+        '--experimental-modules-support',
+        '--query-driver=/opt/intel/oneapi/2026.2/bin/icpx',
+        '--compile-commands-dir=build-sycl-dev'
+      },
+      filetypes = { "c", "cpp", "objc", "objcpp", "cuda", "proto"},
+    },
+
+    -- Go lang
+    gopls = {
+      filetypes = { "go", "gomod", "gowork" },
+    },
     -- pyright = {},
-    -- tsc = {},
-    --
+    -- OxLint for JavaScript and TypeScript, written in Rust
+    oxlint = {},
+
+    -- fast Python LSP (written in rust)
+    ruff = {},
+
     -- Some languages (like rust) have entire language plugins that can be useful:
     --    https://github.com/mrcjkb/rustaceanvim
     --
     -- But for many setups, the LSP (`rust_analyzer`) will work just fine
-    -- rust_analyzer = {},
+    rust_analyzer = {},
+
+    -- CMake
+    -- neocmake = {
+    --   update_in_insertt_options = {
+    --     line_max_words = 150
+    --   }
+    -- },
+    cmakelang = {},
+    gersemi = {},
+
+    -- Markdown
+    marksman = {
+      filetypes = { "markdown" }
+    },
+    -- Prose
+    -- write_good = {},
 
     stylua = {}, -- Used to format Lua code
 
@@ -827,7 +882,7 @@ do
       -- You can specify filetypes to autoformat on save here:
       local enabled_filetypes = {
         -- lua = true,
-        -- python = true,
+        python = true,
       }
       if enabled_filetypes[vim.bo[bufnr].filetype] then
         return { timeout_ms = 500 }
@@ -840,9 +895,10 @@ do
     },
     -- You can also specify external formatters in here.
     formatters_by_ft = {
-      -- rust = { 'rustfmt' },
+      rust = { 'rustfmt' },
       -- Conform can also run multiple formatters sequentially
       -- python = { "isort", "black" },
+      python = { "ruff" },
       --
       -- You can use 'stop_after_first' to run the first available formatter from the list
       -- javascript = { "prettierd", "prettier", stop_after_first = true },
@@ -927,7 +983,7 @@ do
     -- the rust implementation via `'prefer_rust_with_warning'`
     --
     -- See `:help blink-cmp-config-fuzzy` for more information
-    fuzzy = { implementation = 'lua' },
+    fuzzy = { implementation = 'prefer_rust_with_warning' },
 
     -- Shows a signature help window while you type arguments for a function
     signature = { enabled = true },
